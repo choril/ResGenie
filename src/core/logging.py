@@ -60,12 +60,19 @@ class ResGenieLogger:
         self.log_dir.mkdir(parents=True, exist_ok=True)
         self.logger = logging.getLogger(name)
         
-        log_level = level or settings.log_level
+        env_level_map = {
+            "testing": "CRITICAL",
+            "development": "DEBUG",
+            "production": "INFO",
+        }
+        log_level = level or env_level_map.get(settings.resgenie_env, settings.log_level)
         self.logger.setLevel(getattr(logging, log_level.upper(), logging.INFO))
         
-        # 防止重复添加处理器
+        # 防止重复添加处理器，先关闭再清除
         if self.logger.handlers:
-            self.logger.handlers.clear()
+            for handler in self.logger.handlers[:]:
+                handler.close()
+                self.logger.removeHandler(handler)
         
         # 防止日志传播到父级
         self.logger.propagate = False
@@ -158,8 +165,10 @@ class ResGenieLogger:
         self.logger.setLevel(getattr(logging, level.upper(), logging.INFO))
 
     def clear_handlers(self):
-        """清除所有处理器"""
-        self.logger.handlers.clear()
+        """清除所有处理器，先关闭再清除"""
+        for handler in self.logger.handlers[:]:
+            handler.close()
+            self.logger.removeHandler(handler)
 
 # 创建全局日志管理器实例
 _logger_manager = ResGenieLogger()
@@ -255,31 +264,6 @@ def log_function_call(logger: logging.Logger):
                 return result
             except Exception as e:
                 logger.error(f"函数 {func.__name__} 执行失败: {str(e)}")
-                raise
-        return wrapper
-    return decorator
-
-
-def log_exception(logger: logging.Logger):
-    """异常日志装饰器
-    
-    Args:
-        logger: 日志器实例
-        
-    Example:
-        >>> from src.core.logging import get_logger, log_exception
-        >>> logger = get_logger(__name__)
-        >>> 
-        >>> @log_exception(logger)
-        >>> def risky_function():
-        ...     raise ValueError("出错了")
-    """
-    def decorator(func):
-        def wrapper(*args, **kwargs):
-            try:
-                return func(*args, **kwargs)
-            except Exception as e:
-                logger.exception(f"函数 {func.__name__} 发生异常: {str(e)}")
                 raise
         return wrapper
     return decorator

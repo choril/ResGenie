@@ -221,10 +221,8 @@ docs/HAVEDO.md
 docs/GitCommitCriterion.md
 docs/TODO.md
 docs/index.txt
-docs/logging_usage_guide.md
-docs/database_usage_guide.md
 docs/PROJECT_ANALYSIS.md
-docs/BASE_AGENT_GUIDE.md
+
 
 # local_debug
 local_debug/

@@ -1,0 +1,178 @@
+{
+  "test_suite": "ResGenie PostgreSQL Database Tests",
+  "start_time": "2026-02-24 19:52:34",
+  "end_time": "2026-02-24 19:52:34",
+  "total_tests": 22,
+  "passed": 22,
+  "failed": 0,
+  "skipped": 0,
+  "results": [
+    {
+      "test_name": "1. 连接测试 - 基础连接",
+      "status": "PASSED",
+      "duration_ms": 12.77,
+      "message": "测试通过",
+      "details": null
+    },
+    {
+      "test_name": "2. 连接测试 - 凭证验证",
+      "status": "PASSED",
+      "duration_ms": 1.53,
+      "message": "测试通过",
+      "details": null
+    },
+    {
+      "test_name": "3. 连接测试 - 连接池状态",
+      "status": "PASSED",
+      "duration_ms": 0.3,
+      "message": "测试通过",
+      "details": null
+    },
+    {
+      "test_name": "4. 会话测试 - 会话创建",
+      "status": "PASSED",
+      "duration_ms": 0.16,
+      "message": "测试通过",
+      "details": null
+    },
+    {
+      "test_name": "5. 会话测试 - 上下文管理器",
+      "status": "PASSED",
+      "duration_ms": 1.47,
+      "message": "测试通过",
+      "details": null
+    },
+    {
+      "test_name": "6. 表结构测试 - 表创建",
+      "status": "PASSED",
+      "duration_ms": 50.95,
+      "message": "测试通过",
+      "details": null
+    },
+    {
+      "test_name": "7. CRUD测试 - 用户操作",
+      "status": "PASSED",
+      "duration_ms": 17.67,
+      "message": "测试通过",
+      "details": null
+    },
+    {
+      "test_name": "8. CRUD测试 - 任务操作",
+      "status": "PASSED",
+      "duration_ms": 9.74,
+      "message": "测试通过",
+      "details": null
+    },
+    {
+      "test_name": "9. 事务测试 - 提交",
+      "status": "PASSED",
+      "duration_ms": 5.35,
+      "message": "测试通过",
+      "details": null
+    },
+    {
+      "test_name": "10. 事务测试 - 回滚",
+      "status": "PASSED",
+      "duration_ms": 3.59,
+      "message": "测试通过",
+      "details": null
+    },
+    {
+      "test_name": "11. 约束测试 - 唯一约束",
+      "status": "PASSED",
+      "duration_ms": 5.81,
+      "message": "测试通过",
+      "details": null
+    },
+    {
+      "test_name": "12. 约束测试 - 外键约束",
+      "status": "PASSED",
+      "duration_ms": 1.94,
+      "message": "测试通过",
+      "details": null
+    },
+    {
+      "test_name": "13. 并发测试 - 并发读取",
+      "status": "PASSED",
+      "duration_ms": 17.19,
+      "message": "测试通过",
+      "details": null
+    },
+    {
+      "test_name": "14. 并发测试 - 并发写入",
+      "status": "PASSED",
+      "duration_ms": 10.09,
+      "message": "测试通过",
+      "details": null
+    },
+    {
+      "test_name": "15. 连接池测试 - 连接耗尽",
+      "status": "PASSED",
+      "duration_ms": 46.94,
+      "message": "测试通过",
+      "details": null
+    },
+    {
+      "test_name": "16. 性能测试 - 查询性能",
+      "status": "PASSED",
+      "duration_ms": 15.94,
+      "message": "测试通过",
+      "details": null
+    },
+    {
+      "test_name": "17. 性能测试 - 批量插入",
+      "status": "PASSED",
+      "duration_ms": 29.53,
+      "message": "测试通过",
+      "details": null
+    },
+    {
+      "test_name": "18. 安全测试 - 连接超时",
+      "status": "PASSED",
+      "duration_ms": 0.02,
+      "message": "测试通过",
+      "details": null
+    },
+    {
+      "test_name": "19. 安全测试 - 密码隐藏",
+      "status": "PASSED",
+      "duration_ms": 0.01,
+      "message": "测试通过",
+      "details": null
+    },
+    {
+      "test_name": "20. 安全测试 - 生产环境保护",
+      "status": "PASSED",
+      "duration_ms": 3.85,
+      "message": "测试通过",
+      "details": null
+    },
+    {
+      "test_name": "21. 配置测试 - 连接回收",
+      "status": "PASSED",
+      "duration_ms": 0.01,
+      "message": "测试通过",
+      "details": null
+    },
+    {
+      "test_name": "22. 配置测试 - 预Ping",
+      "status": "PASSED",
+      "duration_ms": 0.0,
+      "message": "测试通过",
+      "details": null
+    }
+  ],
+  "performance_metrics": {
+    "query_100_records_ms": 2.98,
+    "bulk_insert_500_records_ms": 21.12
+  },
+  "coverage_info": {
+    "connection_tests": "100%",
+    "crud_tests": "100%",
+    "transaction_tests": "100%",
+    "concurrency_tests": "100%",
+    "security_tests": "100%",
+    "performance_tests": "100%"
+  },
+  "issues": []
+}

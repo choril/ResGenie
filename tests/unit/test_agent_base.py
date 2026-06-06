@@ -1,21 +1,19 @@
-#!/usr/bin/env python
-# -*- coding: utf-8 -*-
-"""ResGenie 智能体基类测试脚本
+"""ResGenie 智能体基类测试
 
-该脚本全面测试 base.py 模块中的所有类和方法，包括：
+测试 src/agents/base.py 模块的所有功能，包括：
 - AgentStatus 枚举类
 - AgentState TypedDict
 - AgentError 异常类及其子类
 - BaseAgent 抽象基类的所有方法
 
-测试输出包含详细的 DEBUG 信息，便于定位问题。
+运行方式:
+    python -m unittest tests.unit.test_agent_base -v
 """
-import asyncio
-import sys
-from pathlib import Path
-from typing import Any
+import os
+os.environ["RESGENIE_ENV"] = "testing"
 
-sys.path.insert(0, str(Path(__file__).parent.parent))
+import unittest
+import asyncio
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_core.tools import tool
@@ -31,79 +29,16 @@ from src.agents import (
 )
 
 
-class TestStats:
-    """测试统计类"""
-    def __init__(self):
-        self.total = 0
-        self.passed = 0
-        self.failed = 0
-    
-    def add_pass(self):
-        self.total += 1
-        self.passed += 1
-    
-    def add_fail(self):
-        self.total += 1
-        self.failed += 1
-    
-    def summary(self) -> str:
-        return f"\n{'='*60}\n测试总结: 总计 {self.total} 个测试, 通过 {self.passed} 个, 失败 {self.failed} 个\n{'='*60}"
+@tool
+def sample_search_tool(query: str) -> str:
+    """示例搜索工具"""
+    return f"搜索结果: {query}"
 
 
-stats = TestStats()
-
-
-def print_header(title: str) -> None:
-    """打印测试区块标题"""
-    print(f"\n{'='*60}")
-    print(f"  {title}")
-    print(f"{'='*60}")
-
-
-def print_test(func_name: str, input_info: str, actual: Any, expected: Any = None, passed: bool = True) -> None:
-    """打印测试详情"""
-    status = "✅ 通过" if passed else "❌ 失败"
-    print(f"\n[测试] {func_name}")
-    print(f"  输入: {input_info}")
-    print(f"  实际输出: {actual}")
-    if expected is not None:
-        print(f"  预期输出: {expected}")
-    print(f"  状态: {status}")
-    
-    if passed:
-        stats.add_pass()
-    else:
-        stats.add_fail()
-
-
-def assert_equal(actual: Any, expected: Any, func_name: str, input_info: str) -> bool:
-    """断言相等"""
-    passed = actual == expected
-    print_test(func_name, input_info, actual, expected, passed)
-    return passed
-
-
-def assert_true(condition: bool, func_name: str, input_info: str, actual: Any) -> bool:
-    """断言为真"""
-    print_test(func_name, input_info, actual, passed=condition)
-    return condition
-
-
-def assert_raises(exception_class: type, func_name: str, input_info: str, func, *args, **kwargs) -> bool:
-    """断言抛出异常"""
-    try:
-        func(*args, **kwargs)
-        print_test(func_name, input_info, "未抛出异常", f"应抛出 {exception_class.__name__}", passed=False)
-        stats.add_fail()
-        return False
-    except exception_class as e:
-        print_test(func_name, input_info, f"抛出 {type(e).__name__}: {e}", f"应抛出 {exception_class.__name__}", passed=True)
-        stats.add_pass()
-        return True
-    except Exception as e:
-        print_test(func_name, input_info, f"抛出 {type(e).__name__}: {e}", f"应抛出 {exception_class.__name__}", passed=False)
-        stats.add_fail()
-        return False
+@tool
+def failing_tool(query: str) -> str:
+    """总是失败的工具"""
+    raise RuntimeError("工具执行失败")
 
 
 class MockAgent(BaseAgent):
@@ -122,372 +57,650 @@ class MockAgent(BaseAgent):
         return state
 
 
-@tool
-def sample_search_tool(query: str) -> str:
-    """示例搜索工具"""
-    return f"搜索结果: {query}"
+class TestAgentStatus(unittest.TestCase):
+    """AgentStatus 枚举类测试"""
+    
+    def setUp(self):
+        """测试前准备"""
+        pass
+    
+    def tearDown(self):
+        """测试后清理"""
+        pass
+    
+    def test_idle_value(self):
+        """测试 IDLE 状态值"""
+        self.assertEqual(AgentStatus.IDLE.value, "idle")
+    
+    def test_running_value(self):
+        """测试 RUNNING 状态值"""
+        self.assertEqual(AgentStatus.RUNNING.value, "running")
+    
+    def test_waiting_value(self):
+        """测试 WAITING 状态值"""
+        self.assertEqual(AgentStatus.WAITING.value, "waiting")
+    
+    def test_completed_value(self):
+        """测试 COMPLETED 状态值"""
+        self.assertEqual(AgentStatus.COMPLETED.value, "completed")
+    
+    def test_failed_value(self):
+        """测试 FAILED 状态值"""
+        self.assertEqual(AgentStatus.FAILED.value, "failed")
+    
+    def test_string_comparison(self):
+        """测试字符串比较"""
+        self.assertEqual(AgentStatus.IDLE, "idle")
+    
+    def test_string_formatting(self):
+        """测试字符串格式化"""
+        status = AgentStatus.RUNNING
+        self.assertEqual(f"状态: {status}", "状态: running")
 
 
-@tool
-def failing_tool(query: str) -> str:
-    """总是失败的工具"""
-    raise RuntimeError("工具执行失败")
+class TestAgentState(unittest.TestCase):
+    """AgentState TypedDict 测试"""
+    
+    def setUp(self):
+        """测试前准备"""
+        self.state = AgentState(
+            messages=[],
+            current_task="测试任务",
+            agent_type="test",
+            status=AgentStatus.IDLE,
+            tools_output={},
+            context={},
+            error="",
+            metadata={}
+        )
+    
+    def tearDown(self):
+        """测试后清理"""
+        pass
+    
+    def test_current_task_field(self):
+        """测试 current_task 字段访问"""
+        self.assertEqual(self.state["current_task"], "测试任务")
+    
+    def test_status_field(self):
+        """测试 status 字段"""
+        self.assertEqual(self.state["status"], AgentStatus.IDLE)
+    
+    def test_messages_append(self):
+        """测试 messages 添加"""
+        self.state["messages"] = [HumanMessage(content="你好")]
+        self.assertEqual(len(self.state["messages"]), 1)
 
 
-def test_agent_status():
-    """测试 AgentStatus 枚举类"""
-    print_header("测试 AgentStatus 枚举类")
+class TestAgentError(unittest.TestCase):
+    """AgentError 异常类测试"""
     
-    assert_equal(AgentStatus.IDLE.value, "idle", "AgentStatus.IDLE.value", "AgentStatus.IDLE")
-    assert_equal(AgentStatus.RUNNING.value, "running", "AgentStatus.RUNNING.value", "AgentStatus.RUNNING")
-    assert_equal(AgentStatus.WAITING.value, "waiting", "AgentStatus.WAITING.value", "AgentStatus.WAITING")
-    assert_equal(AgentStatus.COMPLETED.value, "completed", "AgentStatus.COMPLETED.value", "AgentStatus.COMPLETED")
-    assert_equal(AgentStatus.FAILED.value, "failed", "AgentStatus.FAILED.value", "AgentStatus.FAILED")
+    def setUp(self):
+        """测试前准备"""
+        pass
     
-    assert_true(AgentStatus.IDLE == "idle", "AgentStatus 字符串比较", "AgentStatus.IDLE == 'idle'", AgentStatus.IDLE == "idle")
+    def tearDown(self):
+        """测试后清理"""
+        pass
     
-    status = AgentStatus.RUNNING
-    assert_equal(f"状态: {status}", "状态: running", "AgentStatus 字符串格式化", "状态: running")
-
-
-def test_agent_state():
-    """测试 AgentState TypedDict"""
-    print_header("测试 AgentState TypedDict")
+    def test_basic_message(self):
+        """测试基本错误消息"""
+        e = AgentError("测试错误")
+        self.assertEqual(str(e), "测试错误")
     
-    state: AgentState = AgentState(
-        messages=[],
-        current_task="测试任务",
-        agent_type="test",
-        status=AgentStatus.IDLE,
-        tools_output={},
-        context={},
-        error="",
-        metadata={}
-    )
+    def test_with_agent_name(self):
+        """测试带智能体名称的错误"""
+        e = AgentError("测试错误", agent_name="test_agent")
+        self.assertEqual(str(e), "[test_agent] | 测试错误")
     
-    assert_equal(state["current_task"], "测试任务", "AgentState 字段访问", "测试任务")
-    assert_equal(state["status"], AgentStatus.IDLE, "AgentState status 字段", AgentStatus.IDLE)
-    
-    state["messages"] = [HumanMessage(content="你好")]
-    assert_equal(len(state["messages"]), 1, "AgentState messages 添加", 1)
-
-
-def test_agent_error():
-    """测试 AgentError 异常类"""
-    print_header("测试 AgentError 异常类")
-    
-    e1 = AgentError("测试错误")
-    assert_equal(str(e1), "测试错误", "AgentError 基本消息", "测试错误")
-    
-    e2 = AgentError("测试错误", agent_name="test_agent")
-    assert_equal(str(e2), "[test_agent] | 测试错误", "AgentError 带智能体名称", "[test_agent] | 测试错误")
-    
-    try:
-        raise ValueError("原始错误")
-    except ValueError as original:
-        e3 = AgentError("测试错误", agent_name="test_agent", original_error=original)
-        expected = "[test_agent] | 测试错误 | 原因: 原始错误"
-        assert_equal(str(e3), expected, "AgentError 带原始异常", expected)
-
-
-def test_tool_not_found_error():
-    """测试 ToolNotFoundError 异常类"""
-    print_header("测试 ToolNotFoundError 异常类")
-    
-    e = ToolNotFoundError("工具不存在", agent_name="mock_agent")
-    assert_true("[mock_agent]" in str(e), "ToolNotFoundError 消息格式", str(e), "[mock_agent]" in str(e))
-
-
-def test_tool_execution_error():
-    """测试 ToolExecutionError 异常类"""
-    print_header("测试 ToolExecutionError 异常类")
-    
-    original = RuntimeError("连接超时")
-    e = ToolExecutionError("执行失败", agent_name="mock_agent", original_error=original)
-    assert_true("执行失败" in str(e), "ToolExecutionError 消息", str(e), "执行失败" in str(e))
-    assert_true("连接超时" in str(e), "ToolExecutionError 原始错误", str(e), "连接超时" in str(e))
-
-
-def test_state_validation_error():
-    """测试 StateValidationError 异常类"""
-    print_header("测试 StateValidationError 异常类")
-    
-    e = StateValidationError("状态无效", agent_name="mock_agent")
-    assert_true("状态无效" in str(e), "StateValidationError 消息", str(e), "状态无效" in str(e))
-
-
-def test_base_agent_init():
-    """测试 BaseAgent 初始化"""
-    print_header("测试 BaseAgent 初始化")
-    
-    agent = MockAgent()
-    assert_equal(agent.name, "mock_agent", "agent.name", "mock_agent")
-    assert_equal(agent.description, "用于测试的模拟智能体", "agent.description", "用于测试的模拟智能体")
-    assert_equal(agent.max_retries, 3, "agent.max_retries 默认值", 3)
-    assert_equal(agent.timeout, 30.0, "agent.timeout 默认值", 30.0)
-    assert_equal(agent.tools, [], "agent.tools 默认空列表", [])
-    assert_equal(agent.state["status"], AgentStatus.IDLE, "agent.state['status']", AgentStatus.IDLE)
-    
-    agent2 = MockAgent(max_retries=5, timeout=60.0)
-    assert_equal(agent2.max_retries, 5, "agent.max_retries 自定义值", 5)
-    assert_equal(agent2.timeout, 60.0, "agent.timeout 自定义值", 60.0)
-
-
-def test_base_agent_repr_str():
-    """测试 BaseAgent __repr__ 和 __str__"""
-    print_header("测试 BaseAgent __repr__ 和 __str__")
-    
-    agent = MockAgent()
-    
-    repr_result = repr(agent)
-    assert_true("MockAgent" in repr_result, "__repr__ 包含类名", repr_result, "MockAgent" in repr_result)
-    assert_true("mock_agent" in repr_result, "__repr__ 包含名称", repr_result, "mock_agent" in repr_result)
-    
-    str_result = str(agent)
-    assert_equal(str_result, "[mock_agent] 用于测试的模拟智能体", "__str__ 输出", "[mock_agent] 用于测试的模拟智能体")
-
-
-def test_state_management():
-    """测试状态管理方法"""
-    print_header("测试状态管理方法")
-    
-    agent = MockAgent()
-    
-    agent.update_state(status=AgentStatus.RUNNING, current_task="测试任务")
-    assert_equal(agent.state["status"], AgentStatus.RUNNING, "update_state 更新 status", AgentStatus.RUNNING)
-    assert_equal(agent.state["current_task"], "测试任务", "update_state 更新 current_task", "测试任务")
-    
-    agent.update_state(invalid_key="无效值")
-    assert_true("invalid_key" not in agent.state, "update_state 忽略无效字段", "invalid_key not in state", "invalid_key" not in agent.state)
-    
-    agent.reset_state()
-    assert_equal(agent.state["status"], AgentStatus.IDLE, "reset_state 重置状态", AgentStatus.IDLE)
-    assert_equal(agent.state["current_task"], "", "reset_state 清空任务", "")
-    
-    result = agent.validate_state()
-    assert_true(result, "validate_state 验证有效状态", result, result)
-
-
-def test_tool_registration():
-    """测试工具注册方法"""
-    print_header("测试工具注册方法")
-    
-    agent = MockAgent()
-    
-    agent.register_tool(sample_search_tool)
-    assert_equal(len(agent.tools), 1, "register_tool 注册工具", 1)
-    assert_equal(agent.tool_names, ["sample_search_tool"], "tool_names", ["sample_search_tool"])
-    
-    def custom_tool(x: int) -> int:
-        """自定义工具"""
-        return x * 2
-    
-    agent.register_tool(custom_tool, name="double")
-    assert_equal(agent.tool_names, ["sample_search_tool", "double"], "register_tool 注册函数", ["sample_search_tool", "double"])
-    
-    assert_raises(
-        ValueError,
-        "register_tool 重复注册（无 overwrite）",
-        "sample_search_tool",
-        agent.register_tool,
-        sample_search_tool
-    )
-    
-    agent.register_tool(sample_search_tool, overwrite=True)
-    assert_equal(len(agent.tools), 2, "register_tool 覆盖注册", 2)
-    
-    result = agent.unregister_tool("double")
-    assert_true(result, "unregister_tool 成功注销", result, result)
-    assert_equal(agent.tool_names, ["sample_search_tool"], "注销后工具列表", ["sample_search_tool"])
-    
-    result = agent.unregister_tool("non_existent")
-    assert_true(not result, "unregister_tool 注销不存在的工具", result, not result)
-    
-    tool = agent.get_tool("sample_search_tool")
-    assert_true(tool is not None, "get_tool 获取存在的工具", tool, tool is not None)
-    
-    tool = agent.get_tool("non_existent")
-    assert_true(tool is None, "get_tool 获取不存在的工具", tool, tool is None)
-
-
-def test_tool_invocation_sync():
-    """测试同步工具调用"""
-    print_header("测试同步工具调用")
-    
-    agent = MockAgent(tools=[sample_search_tool])
-    
-    result = agent.invoke_tool_sync("sample_search_tool", {"query": "测试查询"})
-    assert_equal(result, "搜索结果: 测试查询", "invoke_tool_sync 正常调用", "搜索结果: 测试查询")
-    
-    assert_true("sample_search_tool" in agent.state["tools_output"], "工具结果缓存", agent.state["tools_output"], "sample_search_tool" in agent.state["tools_output"])
-    
-    assert_raises(
-        ToolNotFoundError,
-        "invoke_tool_sync 工具不存在",
-        "non_existent",
-        agent.invoke_tool_sync,
-        "non_existent"
-    )
-
-
-def test_tool_invocation_async():
-    """测试异步工具调用"""
-    print_header("测试异步工具调用")
-    
-    async def run_async_tests():
-        agent = MockAgent(tools=[sample_search_tool])
-        
-        result = await agent.invoke_tool("sample_search_tool", {"query": "异步测试"})
-        assert_equal(result, "搜索结果: 异步测试", "invoke_tool 异步调用", "搜索结果: 异步测试")
-        
+    def test_with_original_error(self):
+        """测试带原始异常的错误"""
         try:
-            await agent.invoke_tool("non_existent")
-            print_test("invoke_tool 工具不存在", "non_existent", "未抛出异常", passed=False)
-            stats.add_fail()
-        except ToolNotFoundError:
-            print_test("invoke_tool 工具不存在", "non_existent", "抛出 ToolNotFoundError", passed=True)
-            stats.add_pass()
-    
-    asyncio.run(run_async_tests())
+            raise ValueError("原始错误")
+        except ValueError as original:
+            e = AgentError("测试错误", agent_name="test_agent", original_error=original)
+            self.assertIn("[test_agent]", str(e))
+            self.assertIn("测试错误", str(e))
+            self.assertIn("原始错误", str(e))
 
 
-def test_tool_retry():
-    """测试工具重试机制"""
-    print_header("测试工具重试机制")
+class TestToolNotFoundError(unittest.TestCase):
+    """ToolNotFoundError 异常类测试"""
     
-    agent = MockAgent(tools=[failing_tool], max_retries=2)
+    def setUp(self):
+        """测试前准备"""
+        pass
     
-    assert_raises(
-        ToolExecutionError,
-        "invoke_tool_sync 失败重试",
-        "failing_tool",
-        agent.invoke_tool_sync,
-        "failing_tool",
-        {"query": "测试"}
-    )
+    def tearDown(self):
+        """测试后清理"""
+        pass
+    
+    def test_error_message_format(self):
+        """测试错误消息格式"""
+        e = ToolNotFoundError("工具不存在", agent_name="mock_agent")
+        self.assertIn("[mock_agent]", str(e))
+        self.assertIn("工具不存在", str(e))
 
 
-def test_message_management():
-    """测试消息管理方法"""
-    print_header("测试消息管理方法")
+class TestToolExecutionError(unittest.TestCase):
+    """ToolExecutionError 异常类测试"""
     
-    agent = MockAgent()
+    def setUp(self):
+        """测试前准备"""
+        self.original = RuntimeError("连接超时")
     
-    agent.add_system_message("系统消息")
-    assert_equal(len(agent.state["messages"]), 1, "add_system_message", 1)
-    assert_true(isinstance(agent.state["messages"][0], SystemMessage), "消息类型为 SystemMessage", type(agent.state["messages"][0]).__name__, isinstance(agent.state["messages"][0], SystemMessage))
+    def tearDown(self):
+        """测试后清理"""
+        pass
     
-    agent.add_human_message("用户消息")
-    assert_equal(len(agent.state["messages"]), 2, "add_human_message", 2)
-    assert_true(isinstance(agent.state["messages"][1], HumanMessage), "消息类型为 HumanMessage", type(agent.state["messages"][1]).__name__, isinstance(agent.state["messages"][1], HumanMessage))
+    def test_error_message(self):
+        """测试错误消息"""
+        e = ToolExecutionError("执行失败", agent_name="mock_agent", original_error=self.original)
+        self.assertIn("执行失败", str(e))
     
-    agent.add_ai_message("AI消息")
-    assert_equal(len(agent.state["messages"]), 3, "add_ai_message", 3)
-    assert_true(isinstance(agent.state["messages"][2], AIMessage), "消息类型为 AIMessage", type(agent.state["messages"][2]).__name__, isinstance(agent.state["messages"][2], AIMessage))
-    
-    agent.add_tool_message("工具结果", tool_call_id="call_123")
-    assert_equal(len(agent.state["messages"]), 4, "add_tool_message", 4)
-    assert_true(isinstance(agent.state["messages"][3], ToolMessage), "消息类型为 ToolMessage", type(agent.state["messages"][3]).__name__, isinstance(agent.state["messages"][3], ToolMessage))
-    
-    messages = agent.get_messages()
-    assert_equal(len(messages), 4, "get_messages 全部消息", 4)
-    
-    messages_no_system = agent.get_messages(include_system=False)
-    assert_equal(len(messages_no_system), 3, "get_messages 排除系统消息", 3)
-    
-    last = agent.get_last_message()
-    assert_true(last is not None, "get_last_message 返回消息", last, last is not None)
-    
-    agent.clear_messages()
-    assert_equal(len(agent.state["messages"]), 0, "clear_messages 清空消息", 0)
-    
-    last = agent.get_last_message()
-    assert_true(last is None, "get_last_message 空消息列表", last, last is None)
+    def test_original_error_in_message(self):
+        """测试原始错误在消息中"""
+        e = ToolExecutionError("执行失败", agent_name="mock_agent", original_error=self.original)
+        self.assertIn("连接超时", str(e))
 
 
-def test_context_management():
-    """测试上下文管理方法"""
-    print_header("测试上下文管理方法")
+class TestStateValidationError(unittest.TestCase):
+    """StateValidationError 异常类测试"""
     
-    agent = MockAgent()
+    def setUp(self):
+        """测试前准备"""
+        pass
     
-    agent.set_context("key1", "value1")
-    agent.set_context("key2", {"nested": "data"})
+    def tearDown(self):
+        """测试后清理"""
+        pass
     
-    assert_equal(agent.get_context("key1"), "value1", "get_context 获取字符串", "value1")
-    assert_equal(agent.get_context("key2"), {"nested": "data"}, "get_context 获取字典", {"nested": "data"})
-    assert_equal(agent.get_context("non_existent"), None, "get_context 不存在的键", None)
-    assert_equal(agent.get_context("non_existent", default="默认值"), "默认值", "get_context 带默认值", "默认值")
+    def test_error_message(self):
+        """测试错误消息"""
+        e = StateValidationError("状态无效", agent_name="mock_agent")
+        self.assertIn("状态无效", str(e))
 
 
-def test_metadata_management():
-    """测试元数据管理方法"""
-    print_header("测试元数据管理方法")
+class TestBaseAgentInit(unittest.TestCase):
+    """BaseAgent 初始化测试"""
     
-    agent = MockAgent()
+    def setUp(self):
+        """测试前准备"""
+        self.agent = MockAgent()
     
-    agent.set_metadata("task_id", 123)
-    agent.set_metadata("user_id", "user_001")
+    def tearDown(self):
+        """测试后清理"""
+        pass
     
-    assert_equal(agent.get_metadata("task_id"), 123, "get_metadata 获取 task_id", 123)
-    assert_equal(agent.get_metadata("user_id"), "user_001", "get_metadata 获取 user_id", "user_001")
-    assert_equal(agent.get_metadata("non_existent"), None, "get_metadata 不存在的键", None)
-    assert_equal(agent.get_metadata("non_existent", default=0), 0, "get_metadata 带默认值", 0)
+    def test_name_property(self):
+        """测试 name 属性"""
+        self.assertEqual(self.agent.name, "mock_agent")
+    
+    def test_description_property(self):
+        """测试 description 属性"""
+        self.assertEqual(self.agent.description, "用于测试的模拟智能体")
+    
+    def test_max_retries_default(self):
+        """测试 max_retries 默认值"""
+        self.assertEqual(self.agent.max_retries, 3)
+    
+    def test_timeout_default(self):
+        """测试 timeout 默认值"""
+        self.assertEqual(self.agent.timeout, 30.0)
+    
+    def test_tools_default_empty(self):
+        """测试 tools 默认为空列表"""
+        self.assertEqual(self.agent.tools, [])
+    
+    def test_initial_status(self):
+        """测试初始状态"""
+        self.assertEqual(self.agent.state["status"], AgentStatus.IDLE)
+    
+    def test_custom_max_retries(self):
+        """测试自定义 max_retries"""
+        agent = MockAgent(max_retries=5)
+        self.assertEqual(agent.max_retries, 5)
+    
+    def test_custom_timeout(self):
+        """测试自定义 timeout"""
+        agent = MockAgent(timeout=60.0)
+        self.assertEqual(agent.timeout, 60.0)
 
 
-def test_error_handling():
-    """测试错误处理方法"""
-    print_header("测试错误处理方法")
+class TestBaseAgentReprStr(unittest.TestCase):
+    """BaseAgent __repr__ 和 __str__ 测试"""
     
-    agent = MockAgent()
+    def setUp(self):
+        """测试前准备"""
+        self.agent = MockAgent()
     
-    agent.set_error("测试错误信息")
-    assert_equal(agent.state["error"], "测试错误信息", "set_error 设置错误信息", "测试错误信息")
-    assert_equal(agent.state["status"], AgentStatus.FAILED, "set_error 状态变为 FAILED", AgentStatus.FAILED)
+    def tearDown(self):
+        """测试后清理"""
+        pass
+    
+    def test_repr_contains_class_name(self):
+        """测试 __repr__ 包含类名"""
+        repr_result = repr(self.agent)
+        self.assertIn("MockAgent", repr_result)
+    
+    def test_repr_contains_agent_name(self):
+        """测试 __repr__ 包含智能体名称"""
+        repr_result = repr(self.agent)
+        self.assertIn("mock_agent", repr_result)
+    
+    def test_str_output(self):
+        """测试 __str__ 输出"""
+        str_result = str(self.agent)
+        self.assertEqual(str_result, "[mock_agent] 用于测试的模拟智能体")
 
 
-def test_prepare_messages_for_llm():
-    """测试 LLM 消息准备"""
-    print_header("测试 LLM 消息准备")
+class TestStateManagement(unittest.TestCase):
+    """状态管理方法测试"""
     
-    agent = MockAgent(system_prompt="你是一个测试智能体")
-    agent.add_human_message("你好")
-    agent.add_ai_message("你好！有什么可以帮助你的？")
+    def setUp(self):
+        """测试前准备"""
+        self.agent = MockAgent()
     
-    messages = agent.prepare_messages_for_llm()
+    def tearDown(self):
+        """测试后清理"""
+        pass
     
-    assert_equal(len(messages), 3, "prepare_messages_for_llm 消息数量", 3)
-    assert_true(isinstance(messages[0], SystemMessage), "第一条是系统消息", type(messages[0]).__name__, isinstance(messages[0], SystemMessage))
-    assert_equal(messages[0].content, "你是一个测试智能体", "系统消息内容", "你是一个测试智能体")
+    def test_update_state_status(self):
+        """测试更新状态 status"""
+        self.agent.update_state(status=AgentStatus.RUNNING)
+        self.assertEqual(self.agent.state["status"], AgentStatus.RUNNING)
+    
+    def test_update_state_current_task(self):
+        """测试更新状态 current_task"""
+        self.agent.update_state(current_task="测试任务")
+        self.assertEqual(self.agent.state["current_task"], "测试任务")
+    
+    def test_update_state_ignores_invalid_field(self):
+        """测试更新状态忽略无效字段"""
+        self.agent.update_state(invalid_key="无效值")
+        self.assertNotIn("invalid_key", self.agent.state)
+    
+    def test_reset_state(self):
+        """测试重置状态"""
+        self.agent.update_state(status=AgentStatus.RUNNING, current_task="测试任务")
+        self.agent.reset_state()
+        self.assertEqual(self.agent.state["status"], AgentStatus.IDLE)
+        self.assertEqual(self.agent.state["current_task"], "")
+    
+    def test_validate_state_valid(self):
+        """测试验证有效状态"""
+        result = self.agent.validate_state()
+        self.assertTrue(result)
 
 
-def test_get_summary():
-    """测试状态摘要"""
-    print_header("测试状态摘要")
+class TestToolRegistration(unittest.TestCase):
+    """工具注册方法测试"""
     
-    agent = MockAgent()
-    long_task = "这是一个非常非常非常非常非常非常非常非常非常非常非常非常非常非常非常非常非常长的任务描述，用于测试截断功能是否正常工作"
-    agent.update_state(current_task=long_task)
-    agent.add_human_message("测试消息")
-    agent.register_tool(sample_search_tool)
+    def setUp(self):
+        """测试前准备"""
+        self.agent = MockAgent()
     
-    summary = agent.get_states_summary()
+    def tearDown(self):
+        """测试后清理"""
+        pass
     
-    assert_equal(summary["name"], "mock_agent", "summary name", "mock_agent")
-    assert_equal(summary["status"], AgentStatus.IDLE, "summary status", AgentStatus.IDLE)
-    assert_equal(summary["message_count"], 1, "summary message_count", 1)
-    assert_equal(summary["tool_count"], 1, "summary tool_count", 1)
-    assert_equal(summary["has_error"], False, "summary has_error", False)
-    assert_true("..." in summary["current_task"], "summary current_task 截断", summary["current_task"], "..." in summary["current_task"])
+    def test_register_tool(self):
+        """测试注册工具"""
+        self.agent.register_tool(sample_search_tool)
+        self.assertEqual(len(self.agent.tools), 1)
+    
+    def test_tool_names(self):
+        """测试工具名称列表"""
+        self.agent.register_tool(sample_search_tool)
+        self.assertEqual(self.agent.tool_names, ["sample_search_tool"])
+    
+    def test_register_function_as_tool(self):
+        """测试注册函数为工具"""
+        def custom_tool(x: int) -> int:
+            """自定义工具"""
+            return x * 2
+        
+        self.agent.register_tool(custom_tool, name="double")
+        self.assertIn("double", self.agent.tool_names)
+    
+    def test_register_duplicate_tool_raises_error(self):
+        """测试重复注册工具抛出异常"""
+        self.agent.register_tool(sample_search_tool)
+        with self.assertRaises(ValueError):
+            self.agent.register_tool(sample_search_tool)
+    
+    def test_register_tool_with_overwrite(self):
+        """测试覆盖注册工具"""
+        self.agent.register_tool(sample_search_tool)
+        self.agent.register_tool(sample_search_tool, overwrite=True)
+        self.assertEqual(len(self.agent.tools), 1)
+    
+    def test_unregister_tool_success(self):
+        """测试成功注销工具"""
+        self.agent.register_tool(sample_search_tool)
+        result = self.agent.unregister_tool("sample_search_tool")
+        self.assertTrue(result)
+        self.assertNotIn("sample_search_tool", self.agent.tool_names)
+    
+    def test_unregister_non_existent_tool(self):
+        """测试注销不存在的工具"""
+        result = self.agent.unregister_tool("non_existent")
+        self.assertFalse(result)
+    
+    def test_get_tool_exists(self):
+        """测试获取存在的工具"""
+        self.agent.register_tool(sample_search_tool)
+        tool = self.agent.get_tool("sample_search_tool")
+        self.assertIsNotNone(tool)
+    
+    def test_get_tool_not_exists(self):
+        """测试获取不存在的工具"""
+        tool = self.agent.get_tool("non_existent")
+        self.assertIsNone(tool)
 
 
-def test_run_method():
-    """测试 run 方法"""
-    print_header("测试 run 方法")
+class TestToolInvocationSync(unittest.TestCase):
+    """同步工具调用测试"""
     
-    async def run_test():
-        agent = MockAgent()
-        state = AgentState(
+    def setUp(self):
+        """测试前准备"""
+        self.agent = MockAgent(tools=[sample_search_tool])
+    
+    def tearDown(self):
+        """测试后清理"""
+        pass
+    
+    def test_invoke_tool_sync_success(self):
+        """测试同步调用工具成功"""
+        result = self.agent.invoke_tool_sync("sample_search_tool", {"query": "测试查询"})
+        self.assertEqual(result, "搜索结果: 测试查询")
+    
+    def test_tool_result_cached(self):
+        """测试工具结果缓存"""
+        self.agent.invoke_tool_sync("sample_search_tool", {"query": "测试查询"})
+        self.assertIn("sample_search_tool", self.agent.state["tools_output"])
+    
+    def test_invoke_non_existent_tool_raises_error(self):
+        """测试调用不存在的工具抛出异常"""
+        with self.assertRaises(ToolNotFoundError):
+            self.agent.invoke_tool_sync("non_existent")
+
+
+class TestToolInvocationAsync(unittest.TestCase):
+    """异步工具调用测试"""
+    
+    def setUp(self):
+        """测试前准备"""
+        self.agent = MockAgent(tools=[sample_search_tool])
+    
+    def tearDown(self):
+        """测试后清理"""
+        pass
+    
+    def test_invoke_tool_async_success(self):
+        """测试异步调用工具成功"""
+        async def run_test():
+            result = await self.agent.invoke_tool("sample_search_tool", {"query": "异步测试"})
+            self.assertEqual(result, "搜索结果: 异步测试")
+        asyncio.run(run_test())
+    
+    def test_invoke_non_existent_tool_async_raises_error(self):
+        """测试异步调用不存在的工具抛出异常"""
+        async def run_test():
+            with self.assertRaises(ToolNotFoundError):
+                await self.agent.invoke_tool("non_existent")
+        asyncio.run(run_test())
+
+
+class TestToolRetry(unittest.TestCase):
+    """工具重试机制测试"""
+    
+    def setUp(self):
+        """测试前准备"""
+        self.agent = MockAgent(tools=[failing_tool], max_retries=2)
+    
+    def tearDown(self):
+        """测试后清理"""
+        pass
+    
+    def test_tool_retry_on_failure(self):
+        """测试工具失败时重试"""
+        with self.assertRaises(ToolExecutionError):
+            self.agent.invoke_tool_sync("failing_tool", {"query": "测试"})
+
+
+class TestMessageManagement(unittest.TestCase):
+    """消息管理方法测试"""
+    
+    def setUp(self):
+        """测试前准备"""
+        self.agent = MockAgent()
+    
+    def tearDown(self):
+        """测试后清理"""
+        pass
+    
+    def test_add_system_message(self):
+        """测试添加系统消息"""
+        self.agent.add_system_message("系统消息")
+        self.assertEqual(len(self.agent.state["messages"]), 1)
+        self.assertIsInstance(self.agent.state["messages"][0], SystemMessage)
+    
+    def test_add_human_message(self):
+        """测试添加用户消息"""
+        self.agent.add_human_message("用户消息")
+        self.assertEqual(len(self.agent.state["messages"]), 1)
+        self.assertIsInstance(self.agent.state["messages"][0], HumanMessage)
+    
+    def test_add_ai_message(self):
+        """测试添加 AI 消息"""
+        self.agent.add_ai_message("AI消息")
+        self.assertEqual(len(self.agent.state["messages"]), 1)
+        self.assertIsInstance(self.agent.state["messages"][0], AIMessage)
+    
+    def test_add_tool_message(self):
+        """测试添加工具消息"""
+        self.agent.add_tool_message("工具结果", tool_call_id="call_123")
+        self.assertEqual(len(self.agent.state["messages"]), 1)
+        self.assertIsInstance(self.agent.state["messages"][0], ToolMessage)
+    
+    def test_get_messages_all(self):
+        """测试获取全部消息"""
+        self.agent.add_system_message("系统消息")
+        self.agent.add_human_message("用户消息")
+        messages = self.agent.get_messages()
+        self.assertEqual(len(messages), 2)
+    
+    def test_get_messages_exclude_system(self):
+        """测试获取消息排除系统消息"""
+        self.agent.add_system_message("系统消息")
+        self.agent.add_human_message("用户消息")
+        messages = self.agent.get_messages(include_system=False)
+        self.assertEqual(len(messages), 1)
+    
+    def test_get_last_message(self):
+        """测试获取最后一条消息"""
+        self.agent.add_human_message("消息1")
+        self.agent.add_human_message("消息2")
+        last = self.agent.get_last_message()
+        self.assertIsNotNone(last)
+        self.assertEqual(last.content, "消息2")
+    
+    def test_get_last_message_empty(self):
+        """测试空消息列表获取最后一条"""
+        last = self.agent.get_last_message()
+        self.assertIsNone(last)
+    
+    def test_clear_messages(self):
+        """测试清空消息"""
+        self.agent.add_human_message("消息")
+        self.agent.clear_messages()
+        self.assertEqual(len(self.agent.state["messages"]), 0)
+
+
+class TestContextManagement(unittest.TestCase):
+    """上下文管理方法测试"""
+    
+    def setUp(self):
+        """测试前准备"""
+        self.agent = MockAgent()
+    
+    def tearDown(self):
+        """测试后清理"""
+        pass
+    
+    def test_set_get_context_string(self):
+        """测试设置和获取字符串上下文"""
+        self.agent.set_context("key1", "value1")
+        self.assertEqual(self.agent.get_context("key1"), "value1")
+    
+    def test_set_get_context_dict(self):
+        """测试设置和获取字典上下文"""
+        self.agent.set_context("key2", {"nested": "data"})
+        self.assertEqual(self.agent.get_context("key2"), {"nested": "data"})
+    
+    def test_get_context_non_existent(self):
+        """测试获取不存在的上下文"""
+        result = self.agent.get_context("non_existent")
+        self.assertIsNone(result)
+    
+    def test_get_context_with_default(self):
+        """测试带默认值获取上下文"""
+        result = self.agent.get_context("non_existent", default="默认值")
+        self.assertEqual(result, "默认值")
+
+
+class TestMetadataManagement(unittest.TestCase):
+    """元数据管理方法测试"""
+    
+    def setUp(self):
+        """测试前准备"""
+        self.agent = MockAgent()
+    
+    def tearDown(self):
+        """测试后清理"""
+        pass
+    
+    def test_set_get_metadata_task_id(self):
+        """测试设置和获取 task_id"""
+        self.agent.set_metadata("task_id", 123)
+        self.assertEqual(self.agent.get_metadata("task_id"), 123)
+    
+    def test_set_get_metadata_user_id(self):
+        """测试设置和获取 user_id"""
+        self.agent.set_metadata("user_id", "user_001")
+        self.assertEqual(self.agent.get_metadata("user_id"), "user_001")
+    
+    def test_get_metadata_non_existent(self):
+        """测试获取不存在的元数据"""
+        result = self.agent.get_metadata("non_existent")
+        self.assertIsNone(result)
+    
+    def test_get_metadata_with_default(self):
+        """测试带默认值获取元数据"""
+        result = self.agent.get_metadata("non_existent", default=0)
+        self.assertEqual(result, 0)
+
+
+class TestErrorHandling(unittest.TestCase):
+    """错误处理方法测试"""
+    
+    def setUp(self):
+        """测试前准备"""
+        self.agent = MockAgent()
+    
+    def tearDown(self):
+        """测试后清理"""
+        pass
+    
+    def test_set_error_message(self):
+        """测试设置错误信息"""
+        self.agent.set_error("测试错误信息")
+        self.assertEqual(self.agent.state["error"], "测试错误信息")
+    
+    def test_set_error_changes_status(self):
+        """测试设置错误改变状态"""
+        self.agent.set_error("测试错误信息")
+        self.assertEqual(self.agent.state["status"], AgentStatus.FAILED)
+
+
+class TestPrepareMessagesForLLM(unittest.TestCase):
+    """LLM 消息准备测试"""
+    
+    def setUp(self):
+        """测试前准备"""
+        self.agent = MockAgent(system_prompt="你是一个测试智能体")
+        self.agent.add_human_message("你好")
+        self.agent.add_ai_message("你好！有什么可以帮助你的？")
+    
+    def tearDown(self):
+        """测试后清理"""
+        pass
+    
+    def test_prepare_messages_count(self):
+        """测试准备消息数量"""
+        messages = self.agent.prepare_messages_for_llm()
+        self.assertEqual(len(messages), 3)
+    
+    def test_prepare_messages_first_is_system(self):
+        """测试第一条消息是系统消息"""
+        messages = self.agent.prepare_messages_for_llm()
+        self.assertIsInstance(messages[0], SystemMessage)
+    
+    def test_prepare_messages_system_content(self):
+        """测试系统消息内容"""
+        messages = self.agent.prepare_messages_for_llm()
+        self.assertEqual(messages[0].content, "你是一个测试智能体")
+
+
+class TestGetSummary(unittest.TestCase):
+    """状态摘要测试"""
+    
+    def setUp(self):
+        """测试前准备"""
+        self.agent = MockAgent()
+        long_task = "这是一个非常非常非常非常非常非常非常非常非常非常非常非常非常非常非常非常非常长的任务描述，用于测试截断功能是否正常工作"
+        self.agent.update_state(current_task=long_task)
+        self.agent.add_human_message("测试消息")
+        self.agent.register_tool(sample_search_tool)
+        self.summary = self.agent.get_states_summary()
+    
+    def tearDown(self):
+        """测试后清理"""
+        pass
+    
+    def test_summary_name(self):
+        """测试摘要 name"""
+        self.assertEqual(self.summary["name"], "mock_agent")
+    
+    def test_summary_status(self):
+        """测试摘要 status"""
+        self.assertEqual(self.summary["status"], AgentStatus.IDLE)
+    
+    def test_summary_message_count(self):
+        """测试摘要 message_count"""
+        self.assertEqual(self.summary["message_count"], 1)
+    
+    def test_summary_tool_count(self):
+        """测试摘要 tool_count"""
+        self.assertEqual(self.summary["tool_count"], 1)
+    
+    def test_summary_has_error(self):
+        """测试摘要 has_error"""
+        self.assertEqual(self.summary["has_error"], False)
+    
+    def test_summary_current_task_truncated(self):
+        """测试摘要 current_task 截断"""
+        self.assertIn("...", self.summary["current_task"])
+
+
+class TestRunMethod(unittest.TestCase):
+    """run 方法测试"""
+    
+    def setUp(self):
+        """测试前准备"""
+        self.agent = MockAgent()
+        self.state = AgentState(
             messages=[],
             current_task="测试",
             agent_type="mock",
@@ -497,50 +710,18 @@ def test_run_method():
             error="",
             metadata={}
         )
-        
-        result = await agent.run(state)
-        assert_equal(result["status"], AgentStatus.COMPLETED, "run 方法执行", AgentStatus.COMPLETED)
     
-    asyncio.run(run_test())
-
-
-def run_all_tests():
-    """运行所有测试"""
-    print("\n" + "="*60)
-    print("  ResGenie 智能体基类测试脚本")
-    print("  测试文件: src/agents/base.py")
-    print("="*60)
+    def tearDown(self):
+        """测试后清理"""
+        pass
     
-    test_agent_status()
-    test_agent_state()
-    test_agent_error()
-    test_tool_not_found_error()
-    test_tool_execution_error()
-    test_state_validation_error()
-    test_base_agent_init()
-    test_base_agent_repr_str()
-    test_state_management()
-    test_tool_registration()
-    test_tool_invocation_sync()
-    test_tool_invocation_async()
-    test_tool_retry()
-    test_message_management()
-    test_context_management()
-    test_metadata_management()
-    test_error_handling()
-    test_prepare_messages_for_llm()
-    test_get_summary()
-    test_run_method()
-    
-    print(stats.summary())
-    
-    if stats.failed > 0:
-        print("\n⚠️  存在失败的测试，请检查上述输出")
-        return 1
-    else:
-        print("\n🎉 所有测试通过！")
-        return 0
+    def test_run_method_completes(self):
+        """测试 run 方法执行完成"""
+        async def run_test():
+            result = await self.agent.run(self.state)
+            self.assertEqual(result["status"], AgentStatus.COMPLETED)
+        asyncio.run(run_test())
 
 
 if __name__ == "__main__":
-    exit(run_all_tests())
+    unittest.main()

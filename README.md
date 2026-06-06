@@ -24,6 +24,32 @@
 </div>
 
 ---
+
+## 🚧 当前开发状态
+
+ResGenie 目前处于基础框架开发阶段，README 中的部分产品化能力属于规划目标，尚未全部实现。
+
+**当前已实现：**
+- 配置管理、日志系统、数据库连接与基础 ORM 模型
+- `BaseAgent` 智能体基类
+- `LLMService` 统一 LLM 调用封装（Ollama / GLM 兼容接口）
+- 基于 LangGraph 的工作流引擎基础框架
+- LLM 服务与工作流示例
+
+**尚未实现：**
+- `resgenie` 公共 SDK、`ResGenie` / `ResearchRequest` API
+- FastAPI 服务、Streamlit Web UI、Docker Compose 一键部署
+- Planner / Researcher / Analyzer / Writer 具体业务智能体
+- 学术检索、RAG、向量库和端到端报告生成流程
+
+当前建议从源码示例开始体验：
+
+```bash
+python examples/workflow_demo.py
+python examples/llm_service_demo.py
+```
+
+---
 ## 📋 目录
 - [✨ 核心特性](#section-features)
 - [🚀 快速开始](#section-quickstart)
@@ -65,61 +91,53 @@
 <a id="section-quickstart"></a>
 ## 🚀 快速开始
 
-### **5分钟极速部署**
+### **当前源码运行方式**
 
 ```bash
-# 方式一：使用Docker Compose（推荐）
+# 克隆仓库并安装开发依赖
 git clone https://github.com/choril/resgenie.git
-cd resgenie
-cp .env.example .env  # 编辑.env文件配置您的API密钥
-docker-compose up -d
+cd ResGenie
+pip install -e .
 
-# 访问服务：
-# Web界面: http://localhost:8501
-# API文档: http://localhost:8000/docs
-# 监控面板: http://localhost:3000 (admin/admin)
+# 运行当前已实现的示例
+python examples/workflow_demo.py
+python examples/llm_service_demo.py
 ```
 
-### **基本使用示例**
+> Docker Compose、Web 界面、API 文档站点和监控面板仍属于规划能力，当前仓库尚未提供完整可运行实现。
+
+### **当前可用示例**
 
 ```python
-import asyncio
-from resgenie import ResGenie, ResearchRequest
+from src.services import create_llm_service
 
-async def main():
-    # 初始化研灵助手
-    genie = ResGenie(
-        api_key="your-api-key",
-        base_url="http://localhost:8000"
-    )
-    
-    # 创建研究请求
-    request = ResearchRequest(
-        query="深度学习在蛋白质结构预测中的应用进展",
-        depth="deep",
-        language="zh",
-        max_documents=100
-    )
-    
-    # 提交研究任务
-    task = await genie.submit_research(request)
-    print(f"任务ID: {task.id}")
-    
-    # 监控进度
-    async for update in task.stream_updates():
-        print(f"进度: {update.progress}% - {update.message}")
-    
-    # 获取结果
-    result = await task.result()
-    
-    # 导出报告
-    await result.export("research_report.md", format="markdown")
-    await result.export("research_report.pdf", format="pdf")
-    
-    print("研究完成！")
+service = create_llm_service()
+response = service.generate("你好，请用一句话介绍你自己")
+print(response)
+```
 
-if __name__ == "__main__":
-    asyncio.run(main())
+```python
+from src.core.workflow import Workflow, WorkflowNode, WorkflowState
+from langgraph.graph import END
+
+class StartNode(WorkflowNode):
+    @property
+    def name(self) -> str:
+        return "start"
+
+    @property
+    def description(self) -> str:
+        return "开始节点"
+
+    async def run(self, state: WorkflowState) -> WorkflowState:
+        state = await super().run(state)
+        state["context"]["message"] = "workflow works"
+        return state
+
+workflow = Workflow("demo", "当前工作流引擎示例")
+workflow.add_node(StartNode())
+workflow.add_edge("start", END)
+workflow.set_start_node("start")
 ```
 
 ---

@@ -41,4 +41,4 @@ class AgentExecution(Base):
     task = relationship("ResearchTask", back_populates="agent_executions")
     
     def __repr__(self):
-        return f"<AgentExecution(id={self.id}, agent_type='{self.agent_type}', status='{self.status}', context_id='{self.context_id}')>"
+        return f"<AgentExecution(id={self.id}, task_id='{self.task_id}', agent_type='{self.agent_type}', status='{self.status}')>"

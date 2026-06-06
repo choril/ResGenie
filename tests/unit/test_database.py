@@ -1,143 +1,254 @@
-"""测试Postgresql数据库模块功能"""
-# python -m tests.unit.test_database
-from src.core.database import engine, _get_database_url, get_db, get_db_context, init_db, drop_db, reset_db, get_engine_info, check_connection, close_all_connections
+"""ResGenie PostgreSQL数据库模块功能测试
+
+测试 src/core/database.py 模块的所有功能，包括：
+- 数据库会话获取
+- 数据库上下文管理
+- 数据库初始化与清理
+- 数据库连接管理
+
+运行方式:
+    python -m unittest tests.unit.test_database -v
+"""
+import os
+os.environ["RESGENIE_ENV"] = "testing"
+
+import unittest
+
 from sqlalchemy import inspect
 
-def test_get_database_url():
-    """测试数据库URL获取函数"""
-    print("=== 测试数据库URL获取函数 ===")
+from src.core.database import (
+    engine,
+    get_db,
+    get_db_context,
+    init_db,
+    drop_db,
+    reset_db,
+    get_engine_info,
+    check_connection,
+    close_all_connections,
+)
 
-    url = _get_database_url()
-    print(f"数据库URL: {url}")
-    assert url.startswith("postgresql://"), "URL协议错误"
-    assert "localhost" in url, "URL主机错误"
-    assert "5432" in url, "URL端口错误"
-    assert "resgenie" in url, "URL数据库名错误"
-    print("√ 数据库URL测试通过")
 
-def test_get_db():
-    """测试数据库会话获取函数"""
-    print("=== 测试数据库会话获取函数 ===")
-
-    db = next(get_db())
-    assert db is not None, "数据库会话获取失败"
-    db.close()
-    print("√ 数据库会话测试通过")
-
-def test_get_db_context():
-    """测试数据库上下文获取函数"""
-    print("=== 测试数据库上下文获取函数 ===")
-
-    with get_db_context() as db:
-        assert db is not None, "数据库上下文获取失败"
-    print("√ 数据库上下文测试通过")
-
-def test_init_db():
-    """测试数据库初始化函数"""
-    print("=== 测试数据库初始化函数 ===")
-
-    init_db()
-
-    inspector = inspect(engine)
-    tables = inspector.get_table_names()
-    for table_name in tables:
-        print(f"\n表: {table_name}")
-        columns = inspector.get_columns(table_name)
-        for col in columns:
-            print(f"  - {col['name']}: {col['type']}")
+class TestGetDb(unittest.TestCase):
+    """数据库会话获取函数测试"""
     
-    assert "users" in tables, "users表未创建"
-    assert "research_tasks" in tables, "research_tasks表未创建"
-    assert "documents" in tables, "documents表未创建"
-    assert "agent_executions" in tables, "agent_executions表未创建"
-    assert "reports" in tables, "reports表未创建"
-
-    drop_db()
-    print("√ 数据库初始化测试通过")
-
-def test_drop_db():
-    """测试数据库清理函数"""
-    print("=== 测试数据库清理函数 ===")
-
-    init_db()
-    drop_db()
-
-    inspector = inspect(engine)
-    tables = inspector.get_table_names()
-    assert "users" not in tables, "users表未删除"
-    assert "research_tasks" not in tables, "research_tasks表未删除"
-    assert "documents" not in tables, "documents表未删除"
-    assert "agent_executions" not in tables, "agent_executions表未删除"
-    assert "reports" not in tables, "reports表未删除"
-
-    print("√ 数据库清理测试通过")
-
-def test_reset_db():
-    """测试数据库重置函数"""
-    print("=== 测试数据库重置函数 ===")
-
-    init_db()
-    reset_db()
-
-    inspector = inspect(engine)
-    tables = inspector.get_table_names()
-    assert "users" in tables, "users表未创建"
-    assert "research_tasks" in tables, "research_tasks表未创建"
-    assert "documents" in tables, "documents表未创建"
-    assert "agent_executions" in tables, "agent_executions表未创建"
-    assert "reports" in tables, "reports表未创建"
-
-    print("√ 数据库重置测试通过")
-
-def test_get_engine_info():
-    """测试数据库引擎信息获取函数"""
-    print("=== 测试数据库引擎信息获取函数 ===")
-
-    info = get_engine_info()
-    print(info)
-    assert info['database_url'] == _get_database_url().replace("dev_password", "***"), "数据库URL不匹配"
-    print("√ 数据库引擎信息测试通过")
-
-def test_check_connection():
-    """测试数据库连接检查函数"""
-    print("=== 测试数据库连接检查函数 ===")
-
-    assert check_connection() == True, "数据库连接检查失败"
-    print("√ 数据库连接检查测试通过")
-
-def test_close_all_connections():
-    """测试关闭所有数据库连接函数"""
-    print("=== 测试关闭所有数据库连接函数 ===")
-
-    # 建立持久连接（不使用 with，手动管理）
-    conn = engine.connect()
+    def setUp(self):
+        """测试前准备"""
+        pass
     
-    # 获取引擎信息
-    info_before = get_engine_info()
-    print(f"建立连接后 - 已检出连接: {info_before['checked_out']}")
-    assert info_before['checked_out'] >= 1, "连接未建立"
+    def tearDown(self):
+        """测试后清理"""
+        pass
     
-    # 关闭所有连接
-    close_all_connections()
+    def test_get_db_returns_session(self):
+        """测试数据库会话获取"""
+        db = next(get_db())
+        self.assertIsNotNone(db, "数据库会话获取失败")
+        db.close()
     
-    # 检查连接池状态（已检出连接应为 0）
-    info_after = get_engine_info()
-    print(f"关闭后 - 已检出连接: {info_after['checked_out']}")
+    def test_get_db_session_type(self):
+        """测试数据库会话类型"""
+        from sqlalchemy.orm import Session
+        db = next(get_db())
+        self.assertIsInstance(db, Session)
+        db.close()
+
+
+class TestGetDbContext(unittest.TestCase):
+    """数据库上下文管理测试"""
     
-    # 验证连接池已清空
-    assert info_after['checked_out'] == 0, "连接池未清空"
-    # 验证引擎仍然可以创建新连接（dispose 后引擎仍可用）
-    assert check_connection() == True, "引擎无法创建新连接"
+    def setUp(self):
+        """测试前准备"""
+        pass
     
-    print("√ 数据库连接关闭测试通过")
+    def tearDown(self):
+        """测试后清理"""
+        pass
+    
+    def test_get_db_context_returns_session(self):
+        """测试数据库上下文获取"""
+        with get_db_context() as db:
+            self.assertIsNotNone(db, "数据库上下文获取失败")
+    
+    def test_get_db_context_auto_close(self):
+        """测试数据库上下文自动关闭"""
+        from sqlalchemy import text
+        initial_checked_out = engine.pool.checkedout()
+        
+        with get_db_context() as db:
+            self.assertTrue(db.is_active)
+            db.execute(text("SELECT 1"))
+            self.assertGreater(engine.pool.checkedout(), initial_checked_out)
+        
+        self.assertEqual(engine.pool.checkedout(), initial_checked_out)
+
+
+class TestInitDb(unittest.TestCase):
+    """数据库初始化函数测试"""
+    
+    def setUp(self):
+        """测试前准备：确保数据库为空"""
+        drop_db()
+    
+    def tearDown(self):
+        """测试后清理：清空数据库"""
+        drop_db()
+    
+    def test_init_db_creates_tables(self):
+        """测试数据库初始化创建表"""
+        init_db()
+        
+        inspector = inspect(engine)
+        tables = inspector.get_table_names()
+        
+        self.assertIn("users", tables, "users表未创建")
+        self.assertIn("research_tasks", tables, "research_tasks表未创建")
+        self.assertIn("documents", tables, "documents表未创建")
+        self.assertIn("agent_executions", tables, "agent_executions表未创建")
+        self.assertIn("reports", tables, "reports表未创建")
+    
+    def test_init_db_idempotent(self):
+        """测试数据库初始化幂等性"""
+        init_db()
+        init_db()
+        
+        inspector = inspect(engine)
+        tables = inspector.get_table_names()
+        
+        self.assertIn("users", tables)
+
+
+class TestDropDb(unittest.TestCase):
+    """数据库清理函数测试"""
+    
+    def setUp(self):
+        """测试前准备：初始化数据库"""
+        init_db()
+    
+    def tearDown(self):
+        """测试后清理"""
+        pass
+    
+    def test_drop_db_removes_tables(self):
+        """测试数据库清理删除表"""
+        drop_db()
+        
+        inspector = inspect(engine)
+        tables = inspector.get_table_names()
+        
+        self.assertNotIn("users", tables, "users表未删除")
+        self.assertNotIn("research_tasks", tables, "research_tasks表未删除")
+        self.assertNotIn("documents", tables, "documents表未删除")
+        self.assertNotIn("agent_executions", tables, "agent_executions表未删除")
+        self.assertNotIn("reports", tables, "reports表未删除")
+
+
+class TestResetDb(unittest.TestCase):
+    """数据库重置函数测试"""
+    
+    def setUp(self):
+        """测试前准备"""
+        drop_db()
+    
+    def tearDown(self):
+        """测试后清理"""
+        drop_db()
+    
+    def test_reset_db_creates_fresh_tables(self):
+        """测试数据库重置创建新表"""
+        init_db()
+        reset_db()
+        
+        inspector = inspect(engine)
+        tables = inspector.get_table_names()
+        
+        self.assertIn("users", tables, "users表未创建")
+        self.assertIn("research_tasks", tables, "research_tasks表未创建")
+        self.assertIn("documents", tables, "documents表未创建")
+        self.assertIn("agent_executions", tables, "agent_executions表未创建")
+        self.assertIn("reports", tables, "reports表未创建")
+
+
+class TestGetEngineInfo(unittest.TestCase):
+    """数据库引擎信息获取函数测试"""
+    
+    def setUp(self):
+        """测试前准备"""
+        pass
+    
+    def tearDown(self):
+        """测试后清理"""
+        pass
+    
+    def test_get_engine_info_returns_dict(self):
+        """测试引擎信息返回字典"""
+        info = get_engine_info()
+        self.assertIsInstance(info, dict)
+    
+    def test_get_engine_info_database_url(self):
+        """测试引擎信息数据库URL"""
+        info = get_engine_info()
+        self.assertIn("***", info['database_url'], "数据库URL密码应该被隐藏")
+    
+    def test_get_engine_info_has_required_keys(self):
+        """测试引擎信息包含必要字段"""
+        info = get_engine_info()
+        self.assertIn('database_url', info)
+        self.assertIn('checked_out', info)
+
+
+class TestCheckConnection(unittest.TestCase):
+    """数据库连接检查函数测试"""
+    
+    def setUp(self):
+        """测试前准备"""
+        pass
+    
+    def tearDown(self):
+        """测试后清理"""
+        pass
+    
+    def test_check_connection_returns_true(self):
+        """测试数据库连接检查返回True"""
+        result = check_connection()
+        self.assertTrue(result, "数据库连接检查失败")
+    
+    def test_check_connection_is_callable(self):
+        """测试数据库连接检查可调用"""
+        self.assertTrue(callable(check_connection))
+
+
+class TestCloseAllConnections(unittest.TestCase):
+    """关闭所有数据库连接函数测试"""
+    
+    def setUp(self):
+        """测试前准备"""
+        close_all_connections()
+    
+    def tearDown(self):
+        """测试后清理"""
+        close_all_connections()
+    
+    def test_close_all_connections_clears_pool(self):
+        """测试关闭所有连接清空连接池"""
+        conn = engine.connect()
+        
+        info_before = get_engine_info()
+        self.assertGreaterEqual(info_before['checked_out'], 1, "连接未建立")
+        
+        close_all_connections()
+        
+        info_after = get_engine_info()
+        self.assertEqual(info_after['checked_out'], 0, "连接池未清空")
+    
+    def test_close_all_connections_engine_still_usable(self):
+        """测试关闭连接后引擎仍可用"""
+        conn = engine.connect()
+        conn.close()
+        close_all_connections()
+        
+        self.assertTrue(check_connection(), "引擎无法创建新连接")
+
 
 if __name__ == "__main__":
-    test_get_database_url()
-    test_get_db()
-    test_get_db_context()
-    test_init_db()
-    test_drop_db()
-    test_reset_db()
-    test_get_engine_info()
-    test_check_connection()
-    test_close_all_connections()
+    unittest.main()

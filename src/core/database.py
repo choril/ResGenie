@@ -45,17 +45,17 @@ engine = create_engine(
 @event.listens_for(engine, "connect")
 def receive_connect(dbapi_conn, connection_record):
     """连接建立时的回调"""
-    logger.debug("数据库连接已建立")
+    logger.debug("[PostgreSQL] 数据库连接已建立")
 
 @event.listens_for(engine, "checkout")
 def receive_checkout(dbapi_conn, connection_record, connection_proxy):
     """从连接池获取连接时的回调"""
-    logger.debug("从连接池获取连接")
+    logger.debug("[PostgreSQL] 从连接池获取连接")
 
 @event.listens_for(engine, "checkin")
 def receive_checkin(dbapi_conn, connection_record):
     """连接归还到连接池时的回调"""
-    logger.debug("连接归还到连接池")
+    logger.debug("[PostgreSQL] 连接归还到连接池")
 
 # 创建数据库会话工厂
 SessionLocal = sessionmaker(
@@ -78,9 +78,9 @@ def _ensure_models_imported():
         try:
             from ..models import User, ResearchTask, Document, AgentExecution, Report
             _models_imported = True
-            logger.debug("数据库模型已导入")
+            logger.debug("[PostgreSQL] 数据库模型已导入")
         except ImportError as e:
-            logger.error(f"导入数据库模型失败: {e}")
+            logger.error(f"[PostgreSQL] 导入数据库模型失败: {e}")
             raise
 
 def get_db() -> Generator[Session, None, None]:
@@ -106,22 +106,22 @@ def get_db() -> Generator[Session, None, None]:
     """
     db = SessionLocal()
     try:
-        logger.debug("数据库会话已创建")
+        logger.debug("[PostgreSQL] 数据库会话已创建")
         yield db
     except SQLAlchemyError as e:
-        logger.error(f"数据库操作错误: {e}")
+        logger.error(f"[PostgreSQL] 数据库操作错误: {e}")
         db.rollback()
         raise
     except Exception as e:
-        logger.error(f"未知错误: {e}")
+        logger.error(f"[PostgreSQL] 发生错误: {e}")
         db.rollback()
         raise
     finally:
         try:
             db.close()
-            logger.debug("数据库会话已关闭")
+            logger.debug("[PostgreSQL] 数据库会话已关闭")
         except Exception as e:
-            logger.error(f"关闭数据库会话时出错: {e}")
+            logger.error(f"[PostgreSQL] 关闭数据库会话时出错: {e}")
 
 @contextmanager
 def get_db_context():
@@ -137,23 +137,23 @@ def get_db_context():
     """
     db = SessionLocal()
     try:
-        logger.debug("数据库会话已创建")
+        logger.debug("[PostgreSQL] 数据库会话已创建")
         yield db
         db.commit()
     except SQLAlchemyError as e:
-        logger.error(f"数据库操作错误: {e}")
+        logger.error(f"[PostgreSQL] 数据库操作错误: {e}")
         db.rollback()
         raise
     except Exception as e:
-        logger.error(f"未知错误: {e}")
+        logger.error(f"[PostgreSQL] 发生错误: {e}")
         db.rollback()
         raise
     finally:
         try:
             db.close()
-            logger.debug("数据库会话已关闭")
+            logger.debug("[PostgreSQL] 数据库会话已关闭")
         except Exception as e:
-            logger.error(f"关闭数据库会话时出错: {e}")
+            logger.error(f"[PostgreSQL] 关闭数据库会话时出错: {e}")
 
 def init_db() -> None:
     """
@@ -163,7 +163,7 @@ def init_db() -> None:
         SQLAlchemyError: 数据库操作失败时抛出
     """
     try:
-        logger.info("开始初始化数据库...")
+        logger.info("[PostgreSQL] 开始初始化数据库...")
         # 确保模型已导入
         _ensure_models_imported()
         # 创建所有表
@@ -171,12 +171,12 @@ def init_db() -> None:
         # 显示已创建的表
         inspector = inspect(engine)
         tables = inspector.get_table_names()
-        logger.info(f"数据库初始化成功，已创建表: {tables}")
+        logger.info(f"[PostgreSQL] 数据库初始化成功，已创建表: {tables}")
     except SQLAlchemyError as e:
-        logger.error(f"数据库初始化失败: {e}")
+        logger.error(f"[PostgreSQL] 数据库初始化失败: {e}")
         raise
     except Exception as e:
-        logger.error(f"初始化数据库时发生未知错误: {e}")
+        logger.error(f"[PostgreSQL] 初始化数据库时发生错误: {e}")
         raise
 
 def drop_db() -> None:
@@ -191,17 +191,17 @@ def drop_db() -> None:
     if settings.resgenie_env == "production":
         raise RuntimeError("不允许在生产环境中删除数据库表")
     try:
-        logger.warning("开始删除数据库表...")
+        logger.warning("[PostgreSQL] 开始删除数据库表...")
         # 确保模型已导入
         _ensure_models_imported()
         # 删除所有表
         Base.metadata.drop_all(bind=engine)
-        logger.warning("数据库表已删除")
+        logger.warning("[PostgreSQL] 数据库表已删除")
     except SQLAlchemyError as e:
-        logger.error(f"删除数据库表失败: {e}")
+        logger.error(f"[PostgreSQL] 删除数据库表失败: {e}")
         raise
     except Exception as e:
-        logger.error(f"删除数据库表时发生未知错误: {e}")
+        logger.error(f"[PostgreSQL] 删除数据库表时发生错误: {e}")
         raise
 
 def reset_db() -> None:
@@ -217,12 +217,12 @@ def reset_db() -> None:
         raise RuntimeError("不允许在生产环境中重置数据库")
     
     try:
-        logger.info("开始重置数据库...")
+        logger.info("[PostgreSQL] 开始重置数据库...")
         drop_db()
         init_db()
-        logger.info("数据库重置成功")
+        logger.info("[PostgreSQL] 数据库重置成功")
     except Exception as e:
-        logger.error(f"重置数据库失败: {e}")
+        logger.error(f"[PostgreSQL] 重置数据库失败: {e}")
         raise
 
 def get_engine_info() -> dict:
@@ -260,7 +260,7 @@ def check_connection() -> bool:
             conn.execute(text("SELECT 1"))
         return True
     except Exception as e:
-        logger.error(f"数据库连接检查失败: {e}")
+        logger.error(f"[PostgreSQL] 数据库连接检查失败: {e}")
         return False
 
 def close_all_connections() -> None:
@@ -268,9 +268,9 @@ def close_all_connections() -> None:
     关闭所有数据库连接
     """
     try:
-        logger.info("关闭所有数据库连接...")
+        logger.info("[PostgreSQL] 关闭所有数据库连接...")
         engine.dispose()
-        logger.info("所有数据库连接已关闭")
+        logger.info("[PostgreSQL] 所有数据库连接已关闭")
     except Exception as e:
-        logger.error(f"关闭数据库连接时出错: {e}")
+        logger.error(f"[PostgreSQL] 关闭数据库连接时出错: {e}")
         raise

@@ -20,12 +20,14 @@ class ResGenieSettings(BaseSettings):
     redis_url: str = Field(default="redis://localhost:6379/0", description="Redis连接URL")
     
     # LLM API配置
-    # OpenAI API (可选)
-    openai_api_key: Optional[str] = Field(default=None, description="OpenAI API密钥")
+    # GLM API (可选)
+    glm_api_key: Optional[str] = Field(default=None, description="GLM API密钥")
+    glm_api_base: Optional[str] = Field(default=None, description="GLM API基础URL")
+    glm_model: str = Field(default="glm-5", description="GLM使用的模型")
     
     # Ollama配置 (本地部署)
     ollama_base_url: str = Field(default="http://localhost:11434", description="Ollama API基础URL")
-    ollama_model: str = Field(default="qwen:7b", description="Ollama使用的模型")
+    ollama_model: str = Field(default="deepseek-r1:1.5b", description="Ollama使用的模型")
     
     # 学术API配置
     arxiv_email: Optional[str] = Field(default=None, description="arXiv API邮箱")
@@ -62,23 +64,5 @@ class ResGenieSettings(BaseSettings):
         case_sensitive=False  # 不区分环境变量大小写
     )
 
-def get_settings(env: Optional[str] = None) -> ResGenieSettings:
-    """根据环境获取配置
-    
-    Args:
-        env: 环境名称，可选值: development, testing, production
-            如果为None，则使用环境变量中的RESGENIE_ENV值
-    
-    Returns:
-        ResGenieSettings: 配置对象
-    """
-    settings = ResGenieSettings()
-    
-    # 如果指定了环境，覆盖配置中的环境值
-    if env is not None:
-        settings.resgenie_env = env
-    
-    return settings
-
 # 默认配置实例
-settings = get_settings()
+settings = ResGenieSettings()
